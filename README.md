@@ -1,14 +1,16 @@
-<p align="center">
-  <img src="logo.png" width="128" alt="Cloud Music MCP Logo">
-</p>
+<div align="center">
+
+<img src="logo.png" width="128" alt="Cloud Music MCP Logo">
 
 # 网易云音乐 MCP 服务器
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) ![Pull Requests Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen)
 
-> 基于 [网易云音乐开发平台](https://developer.music.163.com/st/developer/) 标准 API 实现
-
 **🎵 为您的 AI Agent 插上音乐的翅膀**
+
+基于 [网易云音乐开发平台](https://developer.music.163.com/st/developer/) 标准 API 实现
+
+</div>
 
 这是一个基于 **网易云音乐 官方API** 的本地MCP服务器。可以让用户通过 Claude Code, OpenCode 等 AI Agent以**原生 API** 的方式点歌!
 
