@@ -3,50 +3,73 @@ import sys
 import time
 import json
 import subprocess
-from pyncm import apis
-from pyncm import GetCurrentSession, SetCurrentSession
+from pyncm import (
+    DumpSessionAsString,
+    GetCurrentSession,
+    LoadSessionFromString,
+    SetCurrentSession,
+    apis,
+)
 import qrcode
 from PIL import Image
 
 # 定义 Session 存储路径
 STORAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage")
+SESSION_FILE = os.path.join(STORAGE_DIR, "session.bin")
 COOKIE_FILE = os.path.join(STORAGE_DIR, "cookies.json")
 
 def ensure_storage_dir():
     if not os.path.exists(STORAGE_DIR):
         os.makedirs(STORAGE_DIR)
 
+def _verify_current_session():
+    """验证当前 Session 是否有效并返回 (is_logged_in, nickname)"""
+    user_info = apis.login.GetCurrentLoginStatus()
+    if user_info.get('code') == 200 and user_info.get('profile'):
+        return True, user_info['profile']['nickname']
+    return False, None
+
 def load_session():
-    """尝试加载本地 Cookies"""
+    """优先加载完整 Session (session.bin)，不存在或损坏时回退到旧版 cookies.json 并自动升级"""
     ensure_storage_dir()
+    if os.path.exists(SESSION_FILE):
+        try:
+            with open(SESSION_FILE, 'r', encoding='utf-8') as f:
+                session_dump = f.read().strip()
+            if session_dump:
+                SetCurrentSession(LoadSessionFromString(session_dump))
+                return _verify_current_session()
+        except Exception:
+            pass
+
     if os.path.exists(COOKIE_FILE):
         try:
-            with open(COOKIE_FILE, 'r') as f:
+            with open(COOKIE_FILE, 'r', encoding='utf-8') as f:
                 cookies = json.load(f)
-                # 更新当前 Session 的 cookies
-                GetCurrentSession().cookies.update(cookies)
-            
-            # 验证 Session 是否有效 (获取用户信息)
-            user_info = apis.login.GetCurrentLoginStatus()
-            
-            if user_info['code'] == 200 and user_info['profile']:
-                return True, user_info['profile']['nickname']
-            else:
-                return False, None
-        except Exception as e:
+            session = GetCurrentSession()
+            session.cookies.update(cookies)
+            if isinstance(cookies, dict) and cookies.get('__csrf') and not getattr(session, 'csrf_token', ''):
+                session.csrf_token = cookies['__csrf']
+
+            is_logged_in, nickname = _verify_current_session()
+            if is_logged_in:
+                # 兼容旧版 cookies.json：验证通过后自动升级写入 session.bin
+                save_session()
+                return True, nickname
+            return False, None
+        except Exception:
             return False, None
     return False, None
 
 def save_session():
-    """保存当前 Cookies 到文件"""
+    """保存完整 Session（含 cookies、csrf_token、login_info、eapi_config）到文件"""
     ensure_storage_dir()
     try:
-        # 获取字典格式的 cookies
-        cookies = GetCurrentSession().cookies.get_dict()
-        with open(COOKIE_FILE, 'w') as f:
-            json.dump(cookies, f)
+        session_dump = DumpSessionAsString(GetCurrentSession())
+        with open(SESSION_FILE, 'w', encoding='utf-8') as f:
+            f.write(session_dump)
         return True
-    except Exception as e:
+    except Exception:
         return False
 
 def check_login_status():
